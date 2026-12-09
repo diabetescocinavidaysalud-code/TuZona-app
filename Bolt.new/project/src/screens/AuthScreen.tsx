@@ -49,8 +49,8 @@ export default function AuthScreen() {
           <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-white shadow-lg shadow-brand-500/30">
             <Flame size={28} />
           </span>
-          <h1 className="text-2xl font-extrabold text-slate-900">AlToque</h1>
-          <p className="text-sm text-slate-500">Compra, vende y entrega al toque</p>
+          <h1 className="text-2xl font-extrabold text-slate-900">TuZona</h1>
+          <p className="text-sm text-slate-500">Compra, vende y entrega en tu zona</p>
         </div>
 
         <div className="rounded-2xl bg-white p-5 shadow-card">

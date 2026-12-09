@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Home, Trophy, Plus, MessageCircle, User, Flame } from 'lucide-react';
+import { Home, Trophy, Plus, MessageCircle, User, Flame, MapPin } from 'lucide-react';
+import LocationPicker from '@/components/LocationPicker';
+import { LOCALIDADES, useLocalidad } from '@/lib/localidad';
 import HomeScreen from '@/screens/HomeScreen';
 import TopScreen from '@/screens/TopScreen';
 import PublishScreen from '@/screens/PublishScreen';
@@ -22,6 +24,8 @@ export default function App() {
   const [openListing, setOpenListing] = useState<string | null>(null);
   const [openChat, setOpenChat] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const { localidad, setLocalidad } = useLocalidad();
+  const [showLocationPicker, setShowLocationPicker] = useState(localidad === null);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -64,9 +68,15 @@ export default function App() {
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-500 text-white">
               <Flame size={18} />
             </span>
-            Al<span className="-ml-1.5 text-brand-600">Toque</span>
+            Tu<span className="-ml-1.5 text-brand-600">Zona</span>
           </h1>
-          {tab === 'publish' && null}
+          <button
+            onClick={() => setShowLocationPicker(true)}
+            className="flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-card active:scale-95"
+          >
+            <MapPin size={13} className="text-brand-600" />
+            {localidad ?? 'Elegir zona'}
+          </button>
         </header>
       )}
 
@@ -78,7 +88,7 @@ export default function App() {
             onChat={goChat}
           />
         ) : tab === 'home' ? (
-          <HomeScreen onOpenListing={openListingFrom} />
+          <HomeScreen onOpenListing={openListingFrom} localidad={localidad ?? 'Todo el País (Nacional)'} />
         ) : tab === 'top' ? (
           <TopScreen onOpenListing={openListingFrom} />
         ) : tab === 'publish' ? (
@@ -138,6 +148,18 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      {/* Selector de localidad */}
+      {showLocationPicker && (
+        <LocationPicker
+          current={localidad}
+          onSelect={(l) => {
+            setLocalidad(l);
+            setShowLocationPicker(false);
+          }}
+          onClose={() => setShowLocationPicker(false)}
+        />
+      )}
 
       {/* Toast */}
       {toast && (

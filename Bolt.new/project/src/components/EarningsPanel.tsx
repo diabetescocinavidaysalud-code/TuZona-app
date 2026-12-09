@@ -20,9 +20,9 @@ export default function EarningsPanel({ me }: { me: Seller }) {
 
   function shareInvite() {
     const url = inviteLink();
-    const text = `¡Descarga AlToque y compra al toque! ${url}`;
+    const text = `¡Descarga TuZona y compra en tu zona! ${url}`;
     if (navigator.share) {
-      navigator.share({ title: 'AlToque', text, url }).catch(() => {});
+      navigator.share({ title: 'TuZona', text, url }).catch(() => {});
     } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
     }

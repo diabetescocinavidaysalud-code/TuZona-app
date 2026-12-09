@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MapPin, Search, SlidersHorizontal, Globe } from 'lucide-react';
 import { CATEGORIES, type Category, type Scope } from '@/lib/types';
+import { isNacional, type Localidad } from '@/lib/localidad';
 import { useProductos, useStories } from '@/lib/hooks';
 import ListingCard from '@/components/ListingCard';
 
@@ -19,10 +20,12 @@ const categoryIcons: Record<Category, string> = {
 
 export default function HomeScreen({
   onOpenListing,
+  localidad,
 }: {
   onOpenListing: (id: string) => void;
+  localidad: Localidad;
 }) {
-  const [scope, setScope] = useState<Scope>('local');
+  const [scope, setScope] = useState<Scope>(isNacional(localidad) ? 'nacional' : 'local');
   const [categoria, setCategoria] = useState<Category | null>(null);
   const [search, setSearch] = useState('');
   const [maxDistance, setMaxDistance] = useState(50);
@@ -45,7 +48,7 @@ export default function HomeScreen({
                 scope === 'local' ? 'bg-brand-500 text-white' : 'text-slate-500'
               }`}
             >
-              <MapPin size={14} /> Mi Zona (Local)
+              <MapPin size={14} /> {isNacional(localidad) ? 'Mi Zona' : localidad}
             </button>
             <button
               onClick={() => setScope('nacional')}
@@ -132,7 +135,7 @@ export default function HomeScreen({
 
       <div className="mt-4 px-4">
         <h2 className="mb-2 text-sm font-bold text-slate-800">
-          {categoria ?? (scope === 'local' ? 'Cerca de ti' : 'Todo el país')}
+          {categoria ?? (scope === 'local' ? `Cerca de ti · ${localidad}` : 'Todo el país')}
           <span className="ml-2 font-medium text-slate-400">{visible.length} resultados</span>
         </h2>
         {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
