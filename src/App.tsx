@@ -1,0 +1,195 @@
+import { useState } from 'react';
+import { Home, Trophy, Plus, MessageCircle, User, Flame, MapPin } from 'lucide-react';
+import LocationPicker from '@/components/LocationPicker';
+import { LOCALIDADES, useLocalidad } from '@/lib/localidad';
+import { useAuth } from '@/lib/auth';
+import HomeScreen from '@/screens/HomeScreen';
+import TopScreen from '@/screens/TopScreen';
+import PublishScreen from '@/screens/PublishScreen';
+import MessagesScreen from '@/screens/MessagesScreen';
+import ProfileScreen from '@/screens/ProfileScreen';
+import AuthScreen from '@/screens/AuthScreen';
+import ListingDetailScreen from '@/screens/ListingDetailScreen';
+
+type Tab = 'home' | 'top' | 'publish' | 'messages' | 'profile';
+
+const tabs: { id: Tab; label: string; icon: typeof Home }[] = [
+  { id: 'home', label: 'Inicio', icon: Home },
+  { id: 'top', label: 'Top', icon: Trophy },
+  { id: 'publish', label: 'Publicar', icon: Plus },
+  { id: 'messages', label: 'Mensajes', icon: MessageCircle },
+  { id: 'profile', label: 'Perfil', icon: User },
+];
+
+export default function App() {
+  const { session } = useAuth();
+  const [tab, setTab] = useState<Tab>('home');
+  const [openListing, setOpenListing] = useState<string | null>(null);
+  const [openChat, setOpenChat] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const { localidad, setLocalidad } = useLocalidad();
+  const [showLocationPicker, setShowLocationPicker] = useState(localidad === null);
+  const [showAuth, setShowAuth] = useState(false);
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  }
+
+  function openListingFrom(id: string) {
+    setOpenListing(id);
+  }
+
+  function goChat(sellerId: string) {
+    setTab('messages');
+    setOpenListing(null);
+    // Abrimos el chat del vendedor si existe en la lista; si no, el primero.
+    setTimeout(() => {
+      // El chat se resuelve dentro de MessagesScreen vía openChatId; si no
+      // existe un chat con ese vendedor, se muestra la lista.
+      setOpenChat(sellerIdToChatHint(sellerId));
+    }, 0);
+  }
+
+  function sellerIdToChatHint(sellerId: string): string | null {
+    // Los chats demo usan estos ids fijos de vendedor.
+    const map: Record<string, string> = {
+      '22222222-2222-2222-2222-222222222222': 'd0000001-0000-0000-0000-000000000001',
+      '11111111-1111-1111-1111-111111111111': 'd0000001-0000-0000-0000-000000000002',
+      '33333333-3333-3333-3333-333333333333': 'd0000001-0000-0000-0000-000000000003',
+    };
+    return map[sellerId] ?? null;
+  }
+
+  const showDetail = openListing !== null;
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-slate-100">
+      {/* Encabezado */}
+      {!showDetail && tab !== 'messages' && (
+        <header className="sticky top-0 z-30 flex items-center justify-between bg-slate-100/95 px-4 pt-4 pb-1 backdrop-blur">
+          <h1 className="flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-slate-900">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-500 text-white">
+              <Flame size={18} />
+            </span>
+            Tu<span className="-ml-1.5 text-brand-600">Zona</span>
+          </h1>
+          <button
+            onClick={() => setShowLocationPicker(true)}
+            className="flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-card active:scale-95"
+          >
+            <MapPin size={13} className="text-brand-600" />
+            {localidad ?? 'Elegir zona'}
+          </button>
+        </header>
+      )}
+
+      <main className="flex-1 pb-20">
+        {showDetail ? (
+          <ListingDetailScreen
+            listingId={openListing}
+            onBack={() => setOpenListing(null)}
+            onChat={goChat}
+            onNeedAuth={() => setShowAuth(true)}
+          />
+        ) : tab === 'home' ? (
+          <HomeScreen onOpenListing={openListingFrom} localidad={localidad ?? 'Todo el País (Nacional)'} />
+        ) : tab === 'top' ? (
+          <TopScreen onOpenListing={openListingFrom} />
+        ) : tab === 'publish' ? (
+          <PublishScreen
+            onDone={() => {
+              setTab('profile');
+              showToast('¡Anuncio publicado! Ya aparece en tu perfil.');
+            }}
+          />
+        ) : tab === 'messages' ? (
+          <MessagesScreen openChatId={openChat} setOpenChatId={setOpenChat} />
+        ) : (
+          <ProfileScreen onOpenListing={openListingFrom} />
+        )}
+      </main>
+
+      {/* Barra inferior */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div className="flex items-center justify-around px-2 py-1.5">
+          {tabs.map(({ id, label, icon: Icon }) => {
+            const active = tab === id && !showDetail;
+            if (id === 'publish') {
+              return (
+                <button
+                  key={id}
+                  onClick={() => {
+                    if (!session) {
+                      setShowAuth(true);
+                      return;
+                    }
+                    setOpenListing(null);
+                    setTab('publish');
+                  }}
+                  className="flex flex-col items-center"
+                  aria-label={label}
+                >
+                  <span className={`-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg shadow-brand-500/40 transition-transform active:scale-90 ${active ? 'ring-4 ring-brand-200' : ''}`}>
+                    <Icon size={24} />
+                  </span>
+                  <span className={`mt-0.5 text-[10px] font-bold ${active ? 'text-brand-600' : 'text-slate-500'}`}>
+                    {label}
+                  </span>
+                </button>
+              );
+            }
+            return (
+              <button
+                key={id}
+                onClick={() => {
+                  setOpenListing(null);
+                  setTab(id);
+                }}
+                className="flex flex-col items-center gap-0.5 px-3 py-1"
+              >
+                <Icon size={21} className={active ? 'text-brand-600' : 'text-slate-400'} />
+                <span className={`text-[10px] font-bold ${active ? 'text-brand-600' : 'text-slate-400'}`}>
+                  {label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Login / crear cuenta (solo cuando una acción lo exige) */}
+      {showAuth && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-100">
+          <button
+            onClick={() => setShowAuth(false)}
+            className="fixed right-4 top-4 z-10 rounded-full bg-white p-2 text-slate-500 shadow-card"
+            aria-label="Cerrar"
+          >
+            ✕
+          </button>
+          <AuthScreen onDone={() => setShowAuth(false)} />
+        </div>
+      )}
+
+      {/* Selector de localidad */}
+      {showLocationPicker && (
+        <LocationPicker
+          current={localidad}
+          onSelect={(l) => {
+            setLocalidad(l);
+            setShowLocationPicker(false);
+          }}
+          onClose={() => setShowLocationPicker(false)}
+        />
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg animate-pop-in">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
