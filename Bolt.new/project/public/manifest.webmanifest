@@ -1,0 +1,18 @@
+{
+  "name": "AlToque — Marketplace",
+  "short_name": "AlToque",
+  "description": "Marketplace local y nacional de compraventa",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8FAFC",
+  "theme_color": "#FF6B1A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
