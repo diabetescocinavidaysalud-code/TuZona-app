@@ -11,61 +11,87 @@ import {
   Star,
   TrendingUp,
 } from 'lucide-react';
-import { useMyProfile } from '@/lib/hooks';
+import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { daysUntil } from '@/lib/format';
 import CourierPanel from '@/components/CourierPanel';
 import EarningsPanel from '@/components/EarningsPanel';
-import type { ListingWithSeller } from '@/lib/types';
+import type { ProductoConVendedor, Seller } from '@/lib/types';
 
 export default function ProfileScreen({ onOpenListing }: { onOpenListing: (id: string) => void }) {
-  const me = useMyProfile();
-  const [mine, setMine] = useState<ListingWithSeller[]>([]);
+  const { session, perfil } = useAuth();
+  const [mine, setMine] = useState<ProductoConVendedor[]>([]);
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(false);
   const [renewed, setRenewed] = useState<string | null>(null);
   const [featured, setFeatured] = useState<string | null>(null);
 
   async function loadMine() {
-    if (!me) return;
+    if (!perfil) return;
     const { data } = await supabase
-      .from('listings')
-      .select('*, seller:sellers(*)')
-      .eq('seller_id', me.id)
-      .order('created_at', { ascending: false });
-    setMine((data ?? []) as unknown as ListingWithSeller[]);
+      .from('productos')
+      .select('*, perfiles(*)')
+      .eq('vendedor_id', perfil.id)
+      .order('creado_en', { ascending: false });
+    setMine((data ?? []) as unknown as ProductoConVendedor[]);
   }
 
   useEffect(() => {
     loadMine();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.id]);
+  }, [perfil?.id]);
 
-  if (!me) {
-    return <div className="m-4 h-64 animate-pulse rounded-2xl bg-slate-200" />;
+  if (!perfil || !session) {
+    return (
+      <div className="px-4 pt-10 text-center">
+        <p className="text-sm font-semibold text-slate-600">Inicia sesión para ver tu perfil de vendedor.</p>
+        <p className="mt-1 text-xs text-slate-400">
+          Explorar y comprar no requiere cuenta. Con cuenta puedes publicar, vender y afiliarte.
+        </p>
+        <button
+          onClick={() => (window.location.hash = '#auth')}
+          className="mt-4 rounded-full bg-brand-500 px-5 py-2.5 text-xs font-bold text-white"
+        >
+          Iniciar sesión / Crear cuenta
+        </button>
+      </div>
+    );
   }
+
+  const me: Seller = {
+    id: perfil.id,
+    name: perfil.nombre,
+    avatar_url: perfil.foto_url,
+    verified: perfil.verificado,
+    online: perfil.en_linea,
+    rating: 5,
+    reviews_count: 0,
+    schedule: null,
+    zone: perfil.localidad,
+    is_me: true,
+  };
 
   async function renew(id: string) {
     setRenewed(id);
     const expires = new Date(Date.now() + 15 * 86_400_000).toISOString();
-    await supabase.from('listings').update({ expires_at: expires }).eq('id', id);
+    await supabase.from('productos').update({ expira_en: expires }).eq('id', id);
     loadMine();
   }
 
   async function feature(id: string) {
     setFeatured(id);
-    await supabase.from('listings').update({ featured: true }).eq('id', id);
+    await supabase.from('productos').update({ destacado: true }).eq('id', id);
     loadMine();
   }
 
   async function submitVerification() {
     setVerifying(true);
-    await new Promise((r) => setTimeout(r, 1200));
+    await supabase.rpc('solicitar_verificacion');
     setVerified(true);
     setVerifying(false);
   }
 
-  const totalViews = mine.reduce((s, l) => s + l.views, 0);
+  const totalViews = mine.reduce((s, l) => s + l.vistas, 0);
 
   return (
     <div className="px-4 pb-4 pt-4">
@@ -80,7 +106,7 @@ export default function ProfileScreen({ onOpenListing }: { onOpenListing: (id: s
               {me.name}
               {(me.verified || verified) && <BadgeCheck size={18} className="text-emerald-600" />}
             </p>
-            <p className="text-xs text-slate-500">{me.zone} · Miembro desde 2024</p>
+            <p className="text-xs text-slate-500">{me.zone} · Miembro de TuZona</p>
             <div className="mt-1 flex items-center gap-1">
               <Star size={13} className="fill-amber-400 text-amber-400" />
               <span className="text-xs font-bold text-slate-700">{me.rating}</span>
@@ -148,28 +174,28 @@ export default function ProfileScreen({ onOpenListing }: { onOpenListing: (id: s
         ) : (
           <div className="space-y-3">
             {mine.map((l) => {
-              const dLeft = daysUntil(l.expires_at);
+              const dLeft = daysUntil(l.expira_en);
               const urgent = dLeft <= 1;
               return (
                 <div key={l.id} className="rounded-2xl bg-white p-3 shadow-card">
                   <div className="flex gap-3">
                     <img
-                      src={l.photos[0]}
+                      src={l.fotos[0]}
                       alt=""
                       className="h-16 w-16 cursor-pointer rounded-xl object-cover"
                       onClick={() => onOpenListing(l.id)}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-slate-900">{l.title}</p>
+                      <p className="truncate text-sm font-bold text-slate-900">{l.titulo}</p>
                       <p className="text-sm font-extrabold text-brand-600">
-                        Bs {l.price.toLocaleString('es-VE')}
+                        Bs {l.precio.toLocaleString('es-VE')}
                       </p>
                       <p className={`mt-0.5 flex items-center gap-1 text-[11px] font-semibold ${urgent ? 'text-red-500' : 'text-slate-400'}`}>
                         <Clock size={11} />
                         {dLeft <= 0 ? 'Caduca hoy' : `Caduca en ${dLeft} ${dLeft === 1 ? 'día' : 'días'}`}
                       </p>
                     </div>
-                    {l.featured && (
+                    {l.destacado && (
                       <span className="self-start rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-bold text-white">
                         Destacado
                       </span>
@@ -186,7 +212,7 @@ export default function ProfileScreen({ onOpenListing }: { onOpenListing: (id: s
                       onClick={() => feature(l.id)}
                       className="flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-700 active:scale-95"
                     >
-                      <Flame size={12} /> {l.featured ? 'Ya destacado' : 'Destacar anuncio'}
+                      <Flame size={12} /> {l.destacado ? 'Ya destacado' : 'Destacar anuncio'}
                     </button>
                     <button
                       onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/?ref=${l.id}&aff=5`).catch(() => {})}
@@ -220,7 +246,7 @@ export default function ProfileScreen({ onOpenListing }: { onOpenListing: (id: s
             <p className="text-[11px] opacity-80">Visitas este mes</p>
           </div>
           <div className="rounded-xl bg-white/15 p-3">
-            <p className="text-xl font-extrabold">{mine.filter((l) => l.featured).length}</p>
+            <p className="text-xl font-extrabold">{mine.filter((l) => l.destacado).length}</p>
             <p className="text-[11px] opacity-80">Anuncios destacados</p>
           </div>
         </div>

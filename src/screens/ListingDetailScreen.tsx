@@ -1,8 +1,8 @@
-import { Bike, Gift, Play, Share2, ShoppingBag, Store, X, Zap } from 'lucide-react';
+import { Bike, Clock, Flag, Gift, Play, Share2, ShoppingBag, Store, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { BadgeCheck, Clock, Flag, OnlineDot, Stars } from '@/components/Badges';
+import { BadgeCheck as BadgeCheckIcon, OnlineDot, Stars } from '@/components/Badges';
 import ListingSocial from '@/components/ListingSocial';
-import { courierFee, fetchProducto, useCouriers as _unused, useReviews } from '@/lib/hooks';
+import { courierFee, fetchProducto, useReviews } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatPrice } from '@/lib/format';

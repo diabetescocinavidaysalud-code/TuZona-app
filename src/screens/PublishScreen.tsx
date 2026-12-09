@@ -51,27 +51,26 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
     setError(null);
     const hours = isFood ? 24 : 15 * 24;
     const { data: newListing, error: err } = await supabase
-      .from('listings')
+      .from('productos')
       .insert({
-      title: title.trim(),
-      description: null,
-      category,
-      condition,
-      price: Number(price) || 0,
-      scope,
-      payment_methods: payments,
-      schedule: schedule.trim() || null,
+      titulo: title.trim(),
+      descripcion: null,
+      categoria: category,
+      estado: condition,
+      precio: Number(price) || 0,
+      alcance: scope,
+      metodos_pago: payments,
+      horario: schedule.trim() || null,
       delivery,
-      delivery_cost: Number(deliveryCost) || 0,
-      affiliate_commission: commission,
-      challenge_goal: challengeOn ? challengeGoal : null,
-      challenge_prize: challengeOn ? challengePrize.trim() || 'Producto gratis' : null,
-      photos,
-      featured: false,
-      online: true,
-      distance_km: scope === 'local' ? 1.0 : null,
-      expires_at: new Date(Date.now() + hours * 3_600_000).toISOString(),
-      seller_id: '11111111-1111-1111-1111-111111111111',
+      delivery_costo: Number(deliveryCost) || 0,
+      comision: commission,
+      reto_meta: challengeOn ? challengeGoal : null,
+      reto_premio: challengeOn ? challengePrize.trim() || 'Producto gratis' : null,
+      fotos: photos,
+      destacado: false,
+      en_linea: true,
+      distancia_km: scope === 'local' ? 1.0 : null,
+      expira_en: new Date(Date.now() + hours * 3_600_000).toISOString(),
     })
       .select('id')
       .single();
@@ -79,15 +78,6 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
     if (err || !newListing) {
       setError('No se pudo publicar el anuncio. Intenta de nuevo.');
       return;
-    }
-    if (challengeOn) {
-      await supabase.from('listing_challenges').insert({
-        listing_id: newListing.id,
-        seller_id: '11111111-1111-1111-1111-111111111111',
-        goal: challengeGoal,
-        buyers: 0,
-        prize: challengePrize.trim() || 'Producto gratis',
-      });
     }
     onDone();
   }

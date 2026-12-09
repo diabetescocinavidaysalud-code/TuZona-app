@@ -1,11 +1,18 @@
 import { useEffect, useState, useCallback } from 'react';
 import type {
   Afiliacion,
+  Chat,
+  Courier,
+  DeliveryRequest as DeliveryRequestRow,
+  InviteProgress,
+  ListingChallenge,
   Perfil,
   Producto,
   ProductoConVendedor,
+  ReferralEarning,
   RetoProgreso,
   Scope,
+  Seller,
   SolicitudDelivery,
 } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -65,17 +72,15 @@ export function useReviews(sellerId: string | null) {
 }
 
 export function useChats() {
-  const [chats, setChats] = useState<
-    { id: string; comprador_id: string; vendedor_id: string; ultimo_mensaje: string; producto_id: string | null }[]
-  >([]);
+  const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchChats = useCallback(async () => {
     const { data } = await supabase
       .from('chats')
-      .select('*')
-      .order('creado_en', { ascending: false });
-    setChats(data ?? []);
+      .select('*, seller:sellers(*), messages(*)')
+      .order('created_at', { ascending: false });
+    setChats((data ?? []) as unknown as Chat[]);
     setLoading(false);
   }, []);
 
@@ -101,16 +106,15 @@ export function useSolicitudesDelivery(localidad: string | null) {
 
   useEffect(() => {
     fetchSolicitudes();
-    const channel = supabase
-      .channel('solicitudes-delivery')
-      .on(
-        'postgres_changes',
-        { event: '*', table: 'solicitudes_delivery' },
-        () => {
-          fetchSolicitudes();
-        },
-      )
-      .subscribe();
+    const channel = supabase.channel('solicitudes-delivery');
+    channel.on(
+      'postgres_changes' as never,
+      { event: '*', table: 'solicitudes_delivery' } as never,
+      () => {
+        fetchSolicitudes();
+      },
+    );
+    channel.subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
@@ -167,6 +171,98 @@ export async function fetchProducto(id: string): Promise<ProductoConVendedor | n
 
 export function courierFee(distanciaKm: number | null): number {
   return Math.round(30 + (distanciaKm ?? 1) * 12);
+}
+
+export function useMyProfile(): Seller | null {
+  const [me, setMe] = useState<Seller | null>(null);
+  useEffect(() => {
+    supabase
+      .from('sellers')
+      .select('*')
+      .eq('is_me', true)
+      .maybeSingle()
+      .then(({ data }) => setMe((data as unknown as Seller) ?? null));
+  }, []);
+  return me;
+}
+
+export function useMyCourier(): Courier | null {
+  const [me, setMe] = useState<Courier | null>(null);
+  useEffect(() => {
+    supabase
+      .from('couriers')
+      .select('*')
+      .eq('is_me', true)
+      .maybeSingle()
+      .then(({ data }) => setMe((data as unknown as Courier) ?? null));
+  }, []);
+  return me;
+}
+
+export function useDeliveryRequests() {
+  const [requests, setRequests] = useState<DeliveryRequestRow[]>([]);
+
+  const refresh = useCallback(async () => {
+    const { data } = await supabase
+      .from('delivery_requests')
+      .select('*')
+      .order('created_at', { ascending: false });
+    setRequests((data ?? []) as unknown as DeliveryRequestRow[]);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  return { requests, refresh };
+}
+
+export function useReferralEarnings(sellerId: string | null): ReferralEarning[] {
+  const [earnings, setEarnings] = useState<ReferralEarning[]>([]);
+  useEffect(() => {
+    if (!sellerId) return;
+    supabase
+      .from('referral_earnings')
+      .select('*')
+      .eq('seller_id', sellerId)
+      .order('created_at', { ascending: false })
+      .then(({ data }) => setEarnings((data ?? []) as unknown as ReferralEarning[]));
+  }, [sellerId]);
+  return earnings;
+}
+
+export function useInviteProgress(sellerId: string | null): InviteProgress | null {
+  const [progress, setProgress] = useState<InviteProgress | null>(null);
+  useEffect(() => {
+    if (!sellerId) return;
+    supabase
+      .from('invite_progress')
+      .select('*')
+      .eq('seller_id', sellerId)
+      .maybeSingle()
+      .then(({ data }) => setProgress((data as unknown as InviteProgress) ?? null));
+  }, [sellerId]);
+  return progress;
+}
+
+export function useChallenges(sellerId: string | null) {
+  const [challenges, setChallenges] = useState<(ListingChallenge & { listing_title: string })[]>([]);
+  useEffect(() => {
+    if (!sellerId) return;
+    supabase
+      .from('listing_challenges')
+      .select('*, listings(title)')
+      .eq('seller_id', sellerId)
+      .then(({ data }) =>
+        setChallenges(
+          (data ?? []).map((c: { listings?: { title?: string } }) => ({
+            ...(c as unknown as ListingChallenge),
+            listing_title: c.listings?.title ?? 'Producto',
+          })),
+        ),
+      );
+  }, [sellerId]);
+  return { challenges };
 }
 
 export type { Producto, Perfil };

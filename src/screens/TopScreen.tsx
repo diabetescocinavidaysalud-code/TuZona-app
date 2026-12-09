@@ -2,23 +2,23 @@ import { useEffect, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatPrice } from '@/lib/format';
-import type { ListingWithSeller } from '@/lib/types';
+import type { ProductoConVendedor } from '@/lib/types';
 import { Stars } from '@/components/Badges';
 
 const medalColors = ['text-amber-500', 'text-slate-400', 'text-amber-700'];
 
 export default function TopScreen({ onOpenListing }: { onOpenListing: (id: string) => void }) {
-  const [top, setTop] = useState<ListingWithSeller[]>([]);
+  const [top, setTop] = useState<ProductoConVendedor[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     supabase
-      .from('listings')
-      .select('*, seller:sellers(*)')
-      .order('views', { ascending: false })
+      .from('productos')
+      .select('*, perfiles(*)')
+      .order('vistas', { ascending: false })
       .limit(10)
       .then(({ data }) => {
-        setTop((data ?? []) as unknown as ListingWithSeller[]);
+        setTop((data ?? []) as unknown as ProductoConVendedor[]);
         setLoading(false);
       });
   }, []);
@@ -51,23 +51,23 @@ export default function TopScreen({ onOpenListing }: { onOpenListing: (id: strin
                 {i + 1}
               </span>
               <img
-                src={l.photos[0]}
-                alt={l.title}
+                src={l.fotos[0]}
+                alt={l.titulo}
                 className="h-16 w-16 rounded-xl object-cover"
                 loading="lazy"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-slate-900">{l.title}</p>
-                <p className="text-sm font-extrabold text-brand-600">{formatPrice(l.price)}</p>
+                <p className="truncate text-sm font-bold text-slate-900">{l.titulo}</p>
+                <p className="text-sm font-extrabold text-brand-600">{formatPrice(l.precio)}</p>
                 <div className="mt-0.5 flex items-center gap-1.5">
-                  <Stars rating={l.rating} size={12} />
+                  <Stars rating={l.calificacion} size={12} />
                   <span className="text-[11px] text-slate-400">
-                    {l.rating.toFixed(1)} ({l.reviews_count} reseñas)
+                    {l.calificacion.toFixed(1)} ({l.num_resenas} reseñas)
                   </span>
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <p className="text-[11px] font-semibold text-slate-400">{l.views}</p>
+                <p className="text-[11px] font-semibold text-slate-400">{l.vistas}</p>
                 <p className="text-[10px] text-slate-400">vistas</p>
               </div>
             </button>
