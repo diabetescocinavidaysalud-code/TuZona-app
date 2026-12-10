@@ -5,7 +5,7 @@ import ListingSocial from '@/components/ListingSocial';
 import { courierFee, fetchProducto, useReviews } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { formatPrice } from '@/lib/format';
+import { commissionLabel, deliveryLabel, formatPrice, getDeliveryType } from '@/lib/format';
 import type { ProductoConVendedor } from '@/lib/types';
 
 export default function ListingDetailScreen({
@@ -34,6 +34,7 @@ export default function ListingDetailScreen({
   const [qWhatsapp, setQWhatsapp] = useState('');
   const [qDireccion, setQDireccion] = useState('');
   const [qEnviado, setQEnviado] = useState(false);
+  const [qDeliveryAviso, setQDeliveryAviso] = useState<string | null>(null);
   const [qError, setQError] = useState<string | null>(null);
   const reviews = useReviews(listing?.vendedor_id ?? null);
 
@@ -85,14 +86,10 @@ export default function ListingDetailScreen({
     }
   }
 
-  async function requestCourier() {
-    if (!session) {
-      onNeedAuth();
-      return;
-    }
-    if (!listing || !perfil || courierAsked) return;
-    setCourierAsked(true);
-    await supabase.from('solicitudes_delivery').insert({
+  async function createCourierRequest(): Promise<boolean> {
+    if (!listing || !perfil) return false;
+    if (courierAsked) return true;
+    const { error } = await supabase.from('solicitudes_delivery').insert({
       producto_id: listing.id,
       comprador_id: perfil.id,
       vendedor_id: listing.vendedor_id,
@@ -103,6 +100,19 @@ export default function ListingDetailScreen({
       tarifa: courierFee(listing.distancia_km),
       localidad: perfil.localidad,
     });
+    if (error) return false;
+    setCourierAsked(true);
+    return true;
+  }
+
+  async function requestCourier() {
+    if (!session) {
+      onNeedAuth();
+      return;
+    }
+    if (!listing || getDeliveryType(listing.tipo_delivery, listing.delivery) !== 'externo_tuzona') return;
+    const requested = await createCourierRequest();
+    if (!requested) setQError('No se pudo alertar a los repartidores. Intenta de nuevo.');
   }
 
   async function confirmSale() {
@@ -127,6 +137,7 @@ export default function ListingDetailScreen({
       return;
     }
     setQError(null);
+    setQDeliveryAviso(null);
     const { error: err } = await supabase.from('pedidos_sin_registro').insert({
       producto_id: listing.id,
       nombre: qNombre.trim(),
@@ -136,6 +147,14 @@ export default function ListingDetailScreen({
     if (err) {
       setQError('No se pudo enviar el pedido. Intenta de nuevo.');
       return;
+    }
+    if (getDeliveryType(listing.tipo_delivery, listing.delivery) === 'externo_tuzona') {
+      if (session && perfil) {
+        const requested = await createCourierRequest();
+        setQDeliveryAviso(requested ? 'También avisamos a los mototaxis conectados en tu zona.' : 'El pedido quedó registrado, pero no pudimos avisar a los repartidores.');
+      } else {
+        setQDeliveryAviso('El pedido quedó registrado. Para activar mototaxi TuZona en tiempo real, inicia sesión.');
+      }
     }
     setQEnviado(true);
   }
@@ -162,6 +181,8 @@ export default function ListingDetailScreen({
     { name: 'Luisa', vehicle: 'bicicleta' },
   ];
   const hasChallenge = listing.reto_meta != null;
+  const deliveryType = getDeliveryType(listing.tipo_delivery, listing.delivery);
+  const commissionText = commissionLabel(listing.comision_tipo, listing.comision_valor, listing.comision);
 
   return (
     <div className="pb-28">
@@ -213,14 +234,12 @@ export default function ListingDetailScreen({
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-full bg-slate-200 px-2.5 py-1 font-semibold text-slate-700">{listing.estado}</span>
           <span className="rounded-full bg-slate-200 px-2.5 py-1 font-semibold text-slate-700">{listing.categoria}</span>
-          {listing.delivery && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-700">
-              <Bike size={12} /> Delivery: {formatPrice(listing.delivery_costo)}
-            </span>
-          )}
-          {listing.comision > 0 && (
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold ${deliveryType === 'externo_tuzona' ? 'bg-orange-100 text-orange-700' : deliveryType === 'propio' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'}`}>
+            <Bike size={12} /> {deliveryLabel(deliveryType)}
+          </span>
+          {commissionText && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-700">
-              <Share2 size={12} /> Gana {listing.comision}% por venta
+              <Share2 size={12} /> {commissionText}
             </span>
           )}
           {hasChallenge && (
@@ -244,11 +263,11 @@ export default function ListingDetailScreen({
         <ListingSocial productoId={listing.id} />
 
         {/* Mercado de afiliados */}
-        {(listing.comision > 0 || hasChallenge) && (
+        {(commissionText || hasChallenge) && (
           <div className="mt-4 rounded-2xl bg-white p-4 shadow-card">
             <p className="text-sm font-bold text-slate-800">Mercado de Afiliados</p>
             <p className="mt-1 text-xs text-slate-500">
-              {listing.comision > 0 && `Comisión de ${listing.comision}% por cada venta confirmada. `}
+              {commissionText && `${commissionText}. `}
               {hasChallenge && `Premio especial: ${listing.reto_premio} al lograr ${listing.reto_meta} clientes.`}
             </p>
             {affCode ? (
@@ -272,41 +291,39 @@ export default function ListingDetailScreen({
           </div>
         )}
 
-        {/* Delivery TuZona */}
-        {!listing.delivery && (
+        {/* Delivery */}
+        {deliveryType === 'externo_tuzona' ? (
           <div className="mt-4 rounded-2xl bg-white p-4 shadow-card">
             <p className="flex items-center gap-2 text-sm font-bold text-slate-800">
-              <Bike size={16} className="text-brand-500" /> Pedir con Repartidor TuZona
+              <Bike size={16} className="text-brand-500" /> Delivery Externo TuZona (Mototaxis)
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Este vendedor no tiene delivery propio. El primer repartidor en aceptar toma tu envío.
+              Al comprar, avisamos a los repartidores conectados en la zona. El primero en aceptar toma tu envío.
             </p>
             <div className="mt-2 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
               <span className="text-xs font-semibold text-slate-600">Tarifa estimada</span>
-              <span className="text-sm font-extrabold text-brand-600">
-                ≈ {formatPrice(courierFee(listing.distancia_km))}
-              </span>
+              <span className="text-sm font-extrabold text-brand-600">≈ {formatPrice(courierFee(listing.distancia_km))}</span>
             </div>
             <div className="mt-2 flex items-center gap-2">
               {onlineCouriers.map((c) => (
-                <span
-                  key={c.name}
-                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700"
-                >
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                  {c.name} · {c.vehicle}
+                <span key={c.name} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> {c.name} · {c.vehicle}
                 </span>
               ))}
             </div>
             <button
               onClick={requestCourier}
-              className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold text-white active:scale-[0.99] ${
-                courierAsked ? 'bg-emerald-500' : 'bg-slate-900'
-              }`}
+              className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold text-white active:scale-[0.99] ${courierAsked ? 'bg-emerald-500' : 'bg-slate-900'}`}
             >
-              <Bike size={15} />
-              {courierAsked ? '¡Repartidor solicitado! Esperando captura' : 'Pedir con Repartidor TuZona'}
+              <Bike size={15} /> {courierAsked ? '¡Repartidor solicitado! Esperando captura' : 'Pedir con Repartidor TuZona'}
             </button>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-2xl bg-white p-4 shadow-card">
+            <p className="flex items-center gap-2 text-sm font-bold text-slate-800"><Bike size={16} className="text-brand-500" /> {deliveryLabel(deliveryType)}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {deliveryType === 'propio' ? 'El vendedor coordina directamente la entrega contigo.' : 'Coordina el retiro directamente con el vendedor.'}
+            </p>
           </div>
         )}
 

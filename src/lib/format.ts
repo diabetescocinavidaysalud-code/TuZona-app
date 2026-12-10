@@ -1,5 +1,37 @@
+import type { CommissionType, DeliveryType } from '@/lib/types';
+
 export function formatPrice(price: number): string {
   return `Bs ${price.toLocaleString('es-VE', { maximumFractionDigits: 0 })}`;
+}
+
+export function commissionLabel(
+  type: CommissionType | null | undefined,
+  value: number | null | undefined,
+  legacyValue = 0,
+): string | null {
+  const amount = value && value > 0 ? value : legacyValue;
+  if (amount <= 0) return null;
+  return type === 'bono' ? `Bono de ${formatPrice(amount)} por venta` : `Comisión de ${amount}% por venta`;
+}
+
+export function commissionShortLabel(
+  type: CommissionType | null | undefined,
+  value: number | null | undefined,
+  legacyValue = 0,
+): string | null {
+  const amount = value && value > 0 ? value : legacyValue;
+  if (amount <= 0) return null;
+  return type === 'bono' ? `Bono ${formatPrice(amount)} por venta` : `Gana ${amount}% compartiendo`;
+}
+
+export function getDeliveryType(type: DeliveryType | null | undefined, legacyDelivery: boolean): DeliveryType {
+  return type ?? (legacyDelivery ? 'propio' : 'externo_tuzona');
+}
+
+export function deliveryLabel(type: DeliveryType): string {
+  if (type === 'propio') return 'Delivery Propio';
+  if (type === 'externo_tuzona') return 'Delivery Externo TuZona (Mototaxis)';
+  return 'Sin delivery (Retiro personal)';
 }
 
 export function hoursUntil(dateIso: string): number {

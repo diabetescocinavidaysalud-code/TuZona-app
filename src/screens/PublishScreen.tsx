@@ -1,9 +1,22 @@
 import { useState } from 'react';
 import { Camera, CheckCircle2, Clock, Info, X } from 'lucide-react';
-import { CATEGORIES, CONDITIONS, PAYMENT_METHODS, type Scope } from '@/lib/types';
+import {
+  CATEGORIES,
+  CONDITIONS,
+  PAYMENT_METHODS,
+  type CommissionType,
+  type DeliveryType,
+  type Scope,
+} from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 
 const MAX_PHOTOS = 4;
+
+const DELIVERY_OPTIONS: { id: DeliveryType; label: string; detail: string }[] = [
+  { id: 'sin_delivery', label: 'Sin delivery (Retiro personal)', detail: 'El comprador retira directamente contigo.' },
+  { id: 'propio', label: 'Delivery Propio', detail: 'Tú coordinas y realizas la entrega.' },
+  { id: 'externo_tuzona', label: 'Delivery Externo TuZona (Mototaxis)', detail: 'Tu pedido alerta a repartidores conectados en la zona.' },
+];
 
 export default function PublishScreen({ onDone }: { onDone: () => void }) {
   const [title, setTitle] = useState('');
@@ -13,9 +26,10 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
   const [scope, setScope] = useState<Scope>('local');
   const [payments, setPayments] = useState<string[]>([]);
   const [schedule, setSchedule] = useState('');
-  const [delivery, setDelivery] = useState(false);
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>('sin_delivery');
   const [deliveryCost, setDeliveryCost] = useState('');
-  const [commission, setCommission] = useState<0 | 5 | 10>(0);
+  const [commissionType, setCommissionType] = useState<CommissionType>('porcentaje');
+  const [commissionValue, setCommissionValue] = useState('0');
   const [challengeOn, setChallengeOn] = useState(false);
   const [challengeGoal, setChallengeGoal] = useState<3 | 5>(3);
   const [challengePrize, setChallengePrize] = useState('');
@@ -50,6 +64,7 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
     setSaving(true);
     setError(null);
     const hours = isFood ? 24 : 15 * 24;
+    const commissionAmount = Number(commissionValue) || 0;
     const { data: newListing, error: err } = await supabase
       .from('productos')
       .insert({
@@ -61,9 +76,12 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
       alcance: scope,
       metodos_pago: payments,
       horario: schedule.trim() || null,
-      delivery,
-      delivery_costo: Number(deliveryCost) || 0,
-      comision: commission,
+      delivery: deliveryType !== 'sin_delivery',
+      delivery_costo: deliveryType === 'sin_delivery' ? 0 : Number(deliveryCost) || 0,
+      tipo_delivery: deliveryType,
+      comision: commissionType === 'porcentaje' ? commissionAmount : 0,
+      comision_tipo: commissionType,
+      comision_valor: commissionAmount,
       reto_meta: challengeOn ? challengeGoal : null,
       reto_premio: challengeOn ? challengePrize.trim() || 'Producto gratis' : null,
       fotos: photos,
@@ -216,44 +234,67 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
 
       {/* Delivery y comisión */}
       <section className="mt-4 rounded-2xl bg-white p-4 shadow-card">
-        <p className="text-sm font-bold text-slate-800">3. Opciones extra</p>
-        <label className="mt-3 flex items-center justify-between">
-          <span className="text-sm text-slate-700">Ofrezco delivery</span>
-          <button
-            onClick={() => setDelivery(!delivery)}
-            className={`h-6 w-11 rounded-full transition-colors ${delivery ? 'bg-emerald-500' : 'bg-slate-300'}`}
-            aria-label="Delivery"
-          >
-            <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${delivery ? 'translate-x-5' : 'translate-x-0.5'}`} />
-          </button>
-        </label>
-        {delivery && (
+        <p className="text-sm font-bold text-slate-800">3. Delivery y comisión</p>
+        <p className="mt-3 text-xs font-semibold text-slate-500">Tipo de delivery</p>
+        <div className="mt-2 space-y-2">
+          {DELIVERY_OPTIONS.map((option) => (
+            <button
+              key={option.id}
+              onClick={() => setDeliveryType(option.id)}
+              className={`w-full rounded-2xl border p-3 text-left transition-colors ${
+                deliveryType === option.id ? 'border-brand-500 bg-orange-50' : 'border-slate-200 bg-white'
+              }`}
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className={`text-xs font-extrabold ${deliveryType === option.id ? 'text-brand-700' : 'text-slate-700'}`}>
+                  {option.label}
+                </span>
+                <span className={`h-3 w-3 rounded-full border-2 ${deliveryType === option.id ? 'border-brand-500 bg-brand-500' : 'border-slate-300'}`} />
+              </span>
+              <span className="mt-1 block text-[11px] leading-5 text-slate-500">{option.detail}</span>
+            </button>
+          ))}
+        </div>
+        {deliveryType !== 'sin_delivery' && (
           <input
             value={deliveryCost}
             onChange={(e) => setDeliveryCost(e.target.value.replace(/[^0-9.]/g, ''))}
-            placeholder="Costo de delivery (Bs)"
+            placeholder={deliveryType === 'propio' ? 'Costo de delivery propio (Bs)' : 'Costo estimado de mototaxi (Bs)'}
             inputMode="decimal"
-            className="mt-2 w-full rounded-xl bg-slate-100 px-3 py-2.5 text-sm outline-none"
+            className="mt-3 w-full rounded-xl bg-slate-100 px-3 py-2.5 text-sm outline-none"
           />
         )}
-        <label className="mt-3 flex items-center justify-between">
-          <span className="text-sm text-slate-700">
-            Comisión para recomendadores
-            <span className="block text-[11px] text-slate-400">Gana quien comparta tu enlace y concrete una venta</span>
-          </span>
-        </label>
-        <div className="mt-2 flex gap-2">
-          {([0, 5, 10] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setCommission(p)}
-              className={`flex-1 rounded-full py-2 text-xs font-bold transition-colors ${
-                commission === p ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {p === 0 ? 'Sin comisión' : `${p}%`}
-            </button>
-          ))}
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <p className="text-xs font-semibold text-slate-500">Comisión para afiliados</p>
+          <p className="mt-1 text-[11px] leading-5 text-slate-400">Ofrece un porcentaje o un bono fijo por cada venta confirmada.</p>
+          <div className="mt-2 flex rounded-full bg-slate-100 p-1">
+            {([['porcentaje', 'Porcentaje'], ['bono', 'Bono fijo']] as const).map(([type, label]) => (
+              <button
+                key={type}
+                onClick={() => setCommissionType(type)}
+                className={`flex-1 rounded-full py-2 text-xs font-bold transition-colors ${commissionType === type ? 'bg-amber-500 text-white' : 'text-slate-500'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex items-center gap-2 rounded-xl bg-slate-100 px-3">
+            <span className="text-sm font-semibold text-slate-500">{commissionType === 'porcentaje' ? '%' : 'Bs'}</span>
+            <input
+              value={commissionValue}
+              onChange={(e) => setCommissionValue(e.target.value.replace(/[^0-9.]/g, ''))}
+              placeholder={commissionType === 'porcentaje' ? 'Ej. 15' : 'Ej. 100'}
+              inputMode="decimal"
+              className="w-full bg-transparent py-2.5 text-sm outline-none"
+            />
+          </div>
+          <p className="mt-2 text-xs font-bold text-amber-700">
+            {Number(commissionValue) > 0
+              ? commissionType === 'porcentaje'
+                ? `${commissionValue}% por venta`
+                : `${formatCommissionBonus(commissionValue)} por venta`
+              : 'Sin comisión para afiliados'}
+          </p>
         </div>
 
         <label className="mt-4 flex items-center justify-between">
@@ -315,4 +356,8 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
       </button>
     </div>
   );
+}
+
+function formatCommissionBonus(value: string): string {
+  return `Bs ${Number(value).toLocaleString('es-VE', { maximumFractionDigits: 2 })}`;
 }

@@ -1,5 +1,5 @@
 import { Bike, Flame, Gift, MapPin } from 'lucide-react';
-import { formatPrice } from '@/lib/format';
+import { commissionShortLabel, deliveryLabel, formatPrice, getDeliveryType } from '@/lib/format';
 import type { ProductoConVendedor } from '@/lib/types';
 import { OnlineDot } from './Badges';
 
@@ -12,6 +12,8 @@ export default function ListingCard({
 }) {
   const photo = listing.fotos[0] ?? 'https://images.pexels.com/photos/11712738/pexels-photo-11712738.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
   const hasChallenge = listing.reto_meta != null;
+  const deliveryType = getDeliveryType(listing.tipo_delivery, listing.delivery);
+  const commissionText = commissionShortLabel(listing.comision_tipo, listing.comision_valor, listing.comision);
 
   return (
     <button
@@ -30,9 +32,9 @@ export default function ListingCard({
             <Gift size={12} /> Gana comisión o premio por {listing.reto_meta} compras
           </span>
         )}
-        {listing.delivery && (
+        {deliveryType !== 'sin_delivery' && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white">
-            <Bike size={12} /> Delivery disponible
+            <Bike size={12} /> {deliveryType === 'externo_tuzona' ? 'Mototaxis TuZona' : deliveryLabel(deliveryType)}
           </span>
         )}
         <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
@@ -54,12 +56,10 @@ export default function ListingCard({
           )}
           <OnlineDot online={listing.en_linea} />
         </div>
-        {(hasChallenge || listing.comision > 0) && (
+        {(hasChallenge || commissionText) && (
           <p className="mt-1.5 flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">
             <Gift size={11} />
-            {hasChallenge
-              ? `Gana comisión o premio por ${listing.reto_meta} compras`
-              : `Gana ${listing.comision}% compartiendo`}
+            {hasChallenge ? `Gana comisión o premio por ${listing.reto_meta} compras` : commissionText}
           </p>
         )}
         {listing.distancia_km != null && (

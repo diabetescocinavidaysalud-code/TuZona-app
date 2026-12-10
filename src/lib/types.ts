@@ -1,4 +1,6 @@
 export type Scope = 'local' | 'nacional';
+export type CommissionType = 'porcentaje' | 'bono';
+export type DeliveryType = 'sin_delivery' | 'propio' | 'externo_tuzona';
 
 export const CATEGORIES = [
   'Comida Rápida',
@@ -185,7 +187,10 @@ export interface Producto {
   horario: string | null;
   delivery: boolean;
   delivery_costo: number;
+  tipo_delivery: DeliveryType;
   comision: number;
+  comision_tipo: CommissionType;
+  comision_valor: number;
   reto_meta: number | null;
   reto_premio: string | null;
   fotos: string[];
