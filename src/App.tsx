@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Home, Trophy, Plus, MessageCircle, User, Briefcase, MapPin } from 'lucide-react';
 import LocationPicker from '@/components/LocationPicker';
 import { useLocalidad } from '@/lib/localidad';
@@ -11,6 +11,33 @@ import ProfileScreen from '@/screens/ProfileScreen';
 import AuthScreen from '@/screens/AuthScreen';
 import ListingDetailScreen from '@/screens/ListingDetailScreen';
 import EmploymentScreen from '@/screens/EmploymentScreen';
+import WelcomeScreen from '@/screens/WelcomeScreen';
+
+const WELCOME_SEEN_KEY = 'tuzona:welcome-seen';
+
+function directListingIdFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const pathMatch = window.location.pathname.match(/^\/producto\/([^/]+)$/);
+  const id = params.get('producto') ?? params.get('product') ?? params.get('ref') ?? pathMatch?.[1];
+  return id?.trim() || null;
+}
+
+function hasSeenWelcome(): boolean {
+  try {
+    return localStorage.getItem(WELCOME_SEEN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function rememberWelcome(): void {
+  try {
+    localStorage.setItem(WELCOME_SEEN_KEY, 'true');
+  } catch {
+    // La portada volverá a aparecer si el navegador no permite guardar la selección.
+  }
+} 
 
 type Tab = 'home' | 'top' | 'publish' | 'messages' | 'employment' | 'profile';
 
@@ -25,20 +52,48 @@ const tabs: { id: Tab; label: string; icon: typeof Home }[] = [
 
 export default function App() {
   const { session } = useAuth();
+  const directListingId = directListingIdFromUrl();
   const [tab, setTab] = useState<Tab>('home');
-  const [openListing, setOpenListing] = useState<string | null>(null);
+  const [showWelcome, setShowWelcome] = useState(() => !directListingId && !hasSeenWelcome());
+  const [welcomeAuth, setWelcomeAuth] = useState(false);
+  const [openListing, setOpenListing] = useState<string | null>(() => directListingId);
   const [openChat, setOpenChat] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const { localidad, setLocalidad } = useLocalidad();
-  const [showLocationPicker, setShowLocationPicker] = useState(localidad === null);
+  const [showLocationPicker, setShowLocationPicker] = useState(() => localidad === null && !directListingId && hasSeenWelcome());
   const [showAuth, setShowAuth] = useState(false);
+
+  useEffect(() => {
+    if (directListingId) rememberWelcome();
+  }, [directListingId]);
 
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(null), 2500);
   }
 
+  function enterCatalog() {
+    rememberWelcome();
+    setShowWelcome(false);
+    if (!localidad) setShowLocationPicker(true);
+  }
+
+  function openAccountFromWelcome() {
+    setWelcomeAuth(true);
+    setShowAuth(true);
+  }
+
+  function finishAuth() {
+    setShowAuth(false);
+    if (welcomeAuth) {
+      setWelcomeAuth(false);
+      enterCatalog();
+    }
+  }
+
   function openListingFrom(id: string) {
+    rememberWelcome();
+    setShowWelcome(false);
     setOpenListing(id);
   }
 
@@ -67,8 +122,12 @@ export default function App() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-slate-100">
-      {/* Encabezado */}
-      {!showDetail && tab !== 'messages' && (
+      {showWelcome ? (
+        <WelcomeScreen onExplore={enterCatalog} onCreateAccount={openAccountFromWelcome} />
+      ) : (
+        <>
+          {/* Encabezado */}
+          {!showDetail && tab !== 'messages' && (
         <header className="sticky top-0 z-30 flex items-center justify-between bg-slate-100/95 px-4 pt-4 pb-1 backdrop-blur">
           <div className="flex items-center gap-2">
             <img src="/logo_tuzona.png" alt="TuZona" className="h-10 w-10 rounded-xl bg-white object-cover shadow-card" />
@@ -82,38 +141,41 @@ export default function App() {
             {localidad ?? 'Elegir zona'}
           </button>
         </header>
-      )}
+          )}
 
-      <main className="flex-1 pb-20">
-        {showDetail ? (
-          <ListingDetailScreen
-            listingId={openListing}
-            onBack={() => setOpenListing(null)}
-            onChat={goChat}
-            onNeedAuth={() => setShowAuth(true)}
-          />
-        ) : tab === 'home' ? (
-          <HomeScreen onOpenListing={openListingFrom} localidad={localidad ?? 'Todo el País (Nacional)'} />
-        ) : tab === 'top' ? (
-          <TopScreen onOpenListing={openListingFrom} />
-        ) : tab === 'publish' ? (
-          <PublishScreen
-            onDone={() => {
-              setTab('profile');
-              showToast('¡Anuncio publicado! Ya aparece en tu perfil.');
-            }}
-          />
-        ) : tab === 'messages' ? (
-          <MessagesScreen openChatId={openChat} setOpenChatId={setOpenChat} />
-        ) : tab === 'employment' ? (
-          <EmploymentScreen localidad={localidad ?? 'Todo el País (Nacional)'} onNeedAuth={() => setShowAuth(true)} />
-        ) : (
-          <ProfileScreen onOpenListing={openListingFrom} />
-        )}
-      </main>
+          <main className="flex-1 pb-20">
+            {showDetail ? (
+              <ListingDetailScreen
+                listingId={openListing}
+                onBack={() => {
+                  setOpenListing(null);
+                  if (!localidad) setShowLocationPicker(true);
+                }}
+                onChat={goChat}
+                onNeedAuth={() => setShowAuth(true)}
+              />
+            ) : tab === 'home' ? (
+              <HomeScreen onOpenListing={openListingFrom} localidad={localidad ?? 'Todo el País (Nacional)'} />
+            ) : tab === 'top' ? (
+              <TopScreen onOpenListing={openListingFrom} />
+            ) : tab === 'publish' ? (
+              <PublishScreen
+                onDone={() => {
+                  setTab('profile');
+                  showToast('¡Anuncio publicado! Ya aparece en tu perfil.');
+                }}
+              />
+            ) : tab === 'messages' ? (
+              <MessagesScreen openChatId={openChat} setOpenChatId={setOpenChat} />
+            ) : tab === 'employment' ? (
+              <EmploymentScreen localidad={localidad ?? 'Todo el País (Nacional)'} onNeedAuth={() => setShowAuth(true)} />
+            ) : (
+              <ProfileScreen onOpenListing={openListingFrom} />
+            )}
+          </main>
 
-      {/* Barra inferior */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+          {/* Barra inferior */}
+          <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="flex items-center justify-around px-2 py-1.5">
           {tabs.map(({ id, label, icon: Icon }) => {
             const active = tab === id && !showDetail;
@@ -158,7 +220,9 @@ export default function App() {
             );
           })}
         </div>
-      </nav>
+          </nav>
+        </>
+      )}
 
       {/* Login / crear cuenta (solo cuando una acción lo exige) */}
       {showAuth && (
@@ -170,7 +234,7 @@ export default function App() {
           >
             ✕
           </button>
-          <AuthScreen onDone={() => setShowAuth(false)} />
+          <AuthScreen onDone={finishAuth} />
         </div>
       )}
 
