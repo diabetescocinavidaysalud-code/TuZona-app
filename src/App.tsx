@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Home, Trophy, Plus, MessageCircle, User, Flame, MapPin } from 'lucide-react';
+import { Home, Trophy, Plus, MessageCircle, User, Briefcase, MapPin } from 'lucide-react';
 import LocationPicker from '@/components/LocationPicker';
-import { LOCALIDADES, useLocalidad } from '@/lib/localidad';
+import { useLocalidad } from '@/lib/localidad';
 import { useAuth } from '@/lib/auth';
 import HomeScreen from '@/screens/HomeScreen';
 import TopScreen from '@/screens/TopScreen';
@@ -10,14 +10,16 @@ import MessagesScreen from '@/screens/MessagesScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
 import AuthScreen from '@/screens/AuthScreen';
 import ListingDetailScreen from '@/screens/ListingDetailScreen';
+import EmploymentScreen from '@/screens/EmploymentScreen';
 
-type Tab = 'home' | 'top' | 'publish' | 'messages' | 'profile';
+type Tab = 'home' | 'top' | 'publish' | 'messages' | 'employment' | 'profile';
 
 const tabs: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: 'home', label: 'Inicio', icon: Home },
   { id: 'top', label: 'Top', icon: Trophy },
   { id: 'publish', label: 'Publicar', icon: Plus },
   { id: 'messages', label: 'Mensajes', icon: MessageCircle },
+  { id: 'employment', label: 'Empleos', icon: Briefcase },
   { id: 'profile', label: 'Perfil', icon: User },
 ];
 
@@ -68,12 +70,10 @@ export default function App() {
       {/* Encabezado */}
       {!showDetail && tab !== 'messages' && (
         <header className="sticky top-0 z-30 flex items-center justify-between bg-slate-100/95 px-4 pt-4 pb-1 backdrop-blur">
-          <h1 className="flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-slate-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-500 text-white">
-              <Flame size={18} />
-            </span>
-            Tu<span className="-ml-1.5 text-brand-600">Zona</span>
-          </h1>
+          <div className="flex items-center gap-2">
+            <img src="/logo_tuzona.png" alt="TuZona" className="h-10 w-10 rounded-xl bg-white object-cover shadow-card" />
+            <span className="text-xl font-extrabold tracking-tight text-slate-900">Tu<span className="text-brand-600">Zona</span></span>
+          </div>
           <button
             onClick={() => setShowLocationPicker(true)}
             className="flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-card active:scale-95"
@@ -105,6 +105,8 @@ export default function App() {
           />
         ) : tab === 'messages' ? (
           <MessagesScreen openChatId={openChat} setOpenChatId={setOpenChat} />
+        ) : tab === 'employment' ? (
+          <EmploymentScreen localidad={localidad ?? 'Todo el País (Nacional)'} onNeedAuth={() => setShowAuth(true)} />
         ) : (
           <ProfileScreen onOpenListing={openListingFrom} />
         )}
@@ -146,10 +148,10 @@ export default function App() {
                   setOpenListing(null);
                   setTab(id);
                 }}
-                className="flex flex-col items-center gap-0.5 px-3 py-1"
+                className="flex flex-col items-center gap-0.5 px-1.5 py-1 sm:px-3"
               >
-                <Icon size={21} className={active ? 'text-brand-600' : 'text-slate-400'} />
-                <span className={`text-[10px] font-bold ${active ? 'text-brand-600' : 'text-slate-400'}`}>
+                <Icon size={19} className={active ? 'text-brand-600' : 'text-slate-400'} />
+                <span className={`text-[9px] font-bold sm:text-[10px] ${active ? 'text-brand-600' : 'text-slate-400'}`}>
                   {label}
                 </span>
               </button>

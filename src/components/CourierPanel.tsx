@@ -8,7 +8,6 @@ import type { Courier, DeliveryRequest } from '@/lib/types';
 export default function CourierPanel() {
   const me = useMyCourier();
   const { requests, refresh } = useDeliveryRequests();
-  const [signingUp, setSigningUp] = useState(false);
   const [acceptedId, setAcceptedId] = useState<string | null>(null);
 
   if (!me) {
@@ -34,13 +33,6 @@ export default function CourierPanel() {
     refresh();
   }
 
-  async function signUp() {
-    setSigningUp(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    setSigningUp(false);
-    window.location.reload();
-  }
-
   return (
     <div className="mt-4 rounded-2xl bg-white p-4 shadow-card">
       <p className="flex items-center gap-2 text-sm font-bold text-slate-800">
@@ -59,20 +51,15 @@ export default function CourierPanel() {
           </span>
         </div>
         <button
-          onClick={signingUp ? undefined : toggleOnline}
-          disabled={signingUp}
+          onClick={toggleOnline}
           className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold text-white transition-colors active:scale-[0.99] ${
             courier.online ? 'bg-emerald-500' : 'bg-slate-400'
           }`}
         >
-          {signingUp ? (
-            'Activando…'
-          ) : (
-            <>
-              <span className={`h-2.5 w-2.5 rounded-full ${courier.online ? 'bg-white animate-pulse' : 'bg-slate-200'}`} />
-              {courier.online ? 'Disponible para entregas' : 'Registrarme como Repartidor'}
-            </>
-          )}
+          <>
+            <span className={`h-2.5 w-2.5 rounded-full ${courier.online ? 'bg-white animate-pulse' : 'bg-slate-200'}`} />
+            {courier.online ? 'Disponible para entregas' : 'Registrarme como Repartidor'}
+          </>
         </button>
       </div>
 

@@ -1,6 +1,6 @@
-import { Bike, Clock, Flag, Gift, Play, Share2, ShoppingBag, Store, X, Zap } from 'lucide-react';
+import { BadgeCheck, Bike, Clock, Flag, Gift, Play, Share2, ShoppingBag, Store, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { BadgeCheck as BadgeCheckIcon, OnlineDot, Stars } from '@/components/Badges';
+import { OnlineDot, Stars } from '@/components/Badges';
 import ListingSocial from '@/components/ListingSocial';
 import { courierFee, fetchProducto, useReviews } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase';

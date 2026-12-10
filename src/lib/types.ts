@@ -13,7 +13,18 @@ export const CATEGORIES = [
   'Educación',
 ] as const;
 
+export const EMPLOYMENT_CATEGORIES = [
+  'Comida rápida',
+  'Ventas',
+  'Motorizado',
+  'Mecánica',
+  'Belleza',
+  'Atención al cliente',
+  'Oficios varios',
+] as const;
+
 export type Category = (typeof CATEGORIES)[number];
+export type EmploymentCategory = (typeof EMPLOYMENT_CATEGORIES)[number];
 
 export const CONDITIONS = ['Nuevo', 'Usado', 'Comida del día', 'Servicio'] as const;
 export type Condition = (typeof CONDITIONS)[number];

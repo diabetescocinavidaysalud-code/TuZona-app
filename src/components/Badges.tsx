@@ -1,4 +1,4 @@
-import { BadgeCheck, Star, Wifi } from 'lucide-react';
+import { BadgeCheck, Star } from 'lucide-react';
 
 export function VerifiedBadge({ className = '' }: { className?: string }) {
   return (

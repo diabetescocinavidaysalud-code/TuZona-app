@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, CheckCircle2, Clock, Info, Trash2, X } from 'lucide-react';
+import { Camera, CheckCircle2, Clock, Info, X } from 'lucide-react';
 import { CATEGORIES, CONDITIONS, PAYMENT_METHODS, type Scope } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 

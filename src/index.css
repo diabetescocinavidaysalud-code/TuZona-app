@@ -45,3 +45,17 @@ body {
 .animate-slide-up {
   animation: slide-up 0.25s ease-out both;
 }
+
+.form-input {
+  width: 100%;
+  border-radius: 0.75rem;
+  background: #f1f5f9;
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  color: #0f172a;
+  outline: none;
+}
+
+.form-input:focus {
+  box-shadow: 0 0 0 2px #fb923c;
+}
