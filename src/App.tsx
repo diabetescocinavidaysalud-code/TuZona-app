@@ -130,8 +130,8 @@ export default function App() {
           {!showDetail && tab !== 'messages' && (
         <header className="sticky top-0 z-30 flex items-center justify-between bg-slate-100/95 px-4 pt-4 pb-1 backdrop-blur">
           <div className="flex items-center gap-2">
-            <img src="/logo_tuzona.png" alt="TuZona" className="h-10 w-10 rounded-xl bg-white object-cover shadow-card" />
-            <span className="text-xl font-extrabold tracking-tight text-slate-900">Tu<span className="text-brand-600">Zona</span></span>
+            <img src="/logo_tuzona.png" alt="TuZona" className="h-16 w-16 rounded-2xl bg-white object-cover shadow-card" />
+            <span className="text-2xl font-extrabold tracking-tight text-slate-900">Tu<span className="text-brand-600">Zona</span></span>
           </div>
           <button
             onClick={() => setShowLocationPicker(true)}

@@ -1,20 +1,14 @@
 import { useCallback, useState } from 'react';
+import { NACIONAL } from './venezuela';
 
-export const LOCALIDADES = [
-  'San Sebastián',
-  'San Juan',
-  'Maracay',
-  'Todo el País (Nacional)',
-] as const;
-
-export type Localidad = (typeof LOCALIDADES)[number];
+export type Localidad = string;
 
 const STORAGE_KEY = 'tuzona:localidad';
 
 export function readStoredLocalidad(): Localidad | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw && (LOCALIDADES as readonly string[]).includes(raw)) return raw as Localidad;
+    if (raw) return raw;
   } catch {
     // localStorage no disponible (navegador privado): se pedirá cada vez.
   }
@@ -41,5 +35,5 @@ export function useLocalidad() {
 }
 
 export function isNacional(l: Localidad): boolean {
-  return l === 'Todo el País (Nacional)';
+  return l === NACIONAL;
 }

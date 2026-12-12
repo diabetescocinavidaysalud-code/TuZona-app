@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MapPin, Search, SlidersHorizontal, Globe } from 'lucide-react';
 import { CATEGORIES, type Category, type Scope } from '@/lib/types';
 import { isNacional, type Localidad } from '@/lib/localidad';
+import { zonaMatch } from '@/lib/venezuela';
 import { useProductos, useStories } from '@/lib/hooks';
 import ListingCard from '@/components/ListingCard';
 
@@ -30,12 +31,22 @@ export default function HomeScreen({
   const [search, setSearch] = useState('');
   const [maxDistance, setMaxDistance] = useState(50);
   const [showDistance, setShowDistance] = useState(false);
+
+  useEffect(() => {
+    setScope(isNacional(localidad) ? 'nacional' : 'local');
+  }, [localidad]);
+
   const stories = useStories();
   const { productos, loading, error } = useProductos(scope, categoria, search);
 
-  const visible = productos.filter(
-    (p) => p.distancia_km == null || p.distancia_km <= maxDistance,
-  );
+  const visible = productos.filter((p) => {
+    if (p.distancia_km != null && p.distancia_km > maxDistance) return false;
+    if (scope === 'local' && !isNacional(localidad)) {
+      const zonaVendedor = p.perfiles?.localidad;
+      if (!zonaVendedor || !zonaMatch(localidad, zonaVendedor)) return false;
+    }
+    return true;
+  });
 
   return (
     <div className="pb-4">

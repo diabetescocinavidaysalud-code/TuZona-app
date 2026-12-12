@@ -460,6 +460,11 @@ export default function ListingDetailScreen({
                 <p className="mt-1 text-xs text-emerald-600">
                   El vendedor te contactará por WhatsApp al número que indicaste.
                 </p>
+                {qDeliveryAviso && (
+                  <p className="mt-2 rounded-xl bg-orange-50 p-3 text-xs font-semibold text-orange-700">
+                    {qDeliveryAviso}
+                  </p>
+                )}
                 <button
                   onClick={() => setShowQuickOrder(false)}
                   className="mt-3 w-full rounded-full bg-emerald-500 py-2.5 text-sm font-bold text-white active:scale-[0.99]"

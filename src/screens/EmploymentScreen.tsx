@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { EMPLOYMENT_CATEGORIES, type EmploymentCategory } from '@/lib/types';
-import { LOCALIDADES, isNacional, type Localidad } from '@/lib/localidad';
+import { zonaMatch } from '@/lib/venezuela';
+import { isNacional, type Localidad } from '@/lib/localidad';
+import ZoneSearchInput from '@/components/ZoneSearchInput';
 import { supabase } from '@/lib/supabase';
 
 type EmploymentTab = 'offers' | 'talent';
@@ -91,7 +93,9 @@ function whatsappLink(phone: string, message: string): string {
 }
 
 function visibleInLocation(localidad: Localidad, item: { localidad: string; alcance: 'local' | 'nacional' }): boolean {
-  return isNacional(localidad) || item.alcance === 'nacional' || item.localidad === localidad;
+  if (isNacional(localidad)) return true;
+  if (item.alcance === 'nacional') return true;
+  return zonaMatch(localidad, item.localidad);
 }
 
 export default function EmploymentScreen({ onNeedAuth, localidad }: { onNeedAuth: () => void; localidad: Localidad }) {
@@ -391,9 +395,11 @@ function OfferFormFields({ form, setForm, onSubmit, saving }: { form: OfferForm;
       <select value={form.categoria} onChange={(event) => setForm((current) => ({ ...current, categoria: event.target.value as EmploymentCategory }))} className="form-input">
         {EMPLOYMENT_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
       </select>
-      <select value={form.localidad} onChange={(event) => setForm((current) => ({ ...current, localidad: event.target.value as Localidad }))} className="form-input">
-        {LOCALIDADES.map((item) => <option key={item}>{item}</option>)}
-      </select>
+      <ZoneSearchInput
+        value={form.localidad}
+        onChange={(zona) => setForm((current) => ({ ...current, localidad: zona }))}
+        placeholder="Zona de la oferta (estado o municipio)"
+      />
       <input value={form.horario} onChange={(event) => setForm((current) => ({ ...current, horario: event.target.value }))} placeholder="Horario" className="form-input" />
       <input value={form.pago} onChange={(event) => setForm((current) => ({ ...current, pago: event.target.value }))} placeholder="Pago (ej. Bs. 180 por día)" className="form-input" />
       <textarea value={form.requisitos} onChange={(event) => setForm((current) => ({ ...current, requisitos: event.target.value }))} placeholder="Requisitos" rows={3} className="form-input resize-none" />
@@ -414,9 +420,11 @@ function ProfileFormFields({ form, setForm, onSubmit, saving }: { form: ProfileF
       <textarea value={form.experiencia} onChange={(event) => setForm((current) => ({ ...current, experiencia: event.target.value }))} placeholder="Experiencia breve" rows={3} className="form-input resize-none" />
       <input value={form.disponibilidad} onChange={(event) => setForm((current) => ({ ...current, disponibilidad: event.target.value }))} placeholder="Disponibilidad" className="form-input" />
       <input value={form.telefono} onChange={(event) => setForm((current) => ({ ...current, telefono: event.target.value }))} placeholder="Teléfono / WhatsApp" inputMode="tel" className="form-input" />
-      <select value={form.localidad} onChange={(event) => setForm((current) => ({ ...current, localidad: event.target.value as Localidad }))} className="form-input">
-        {LOCALIDADES.map((item) => <option key={item}>{item}</option>)}
-      </select>
+      <ZoneSearchInput
+        value={form.localidad}
+        onChange={(zona) => setForm((current) => ({ ...current, localidad: zona }))}
+        placeholder="Tu zona (estado o municipio)"
+      />
       <button onClick={onSubmit} disabled={saving || !form.nombre.trim() || !form.oficio.trim() || !form.experiencia.trim() || !form.disponibilidad.trim() || !form.telefono.trim()} className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-500 py-3.5 text-sm font-extrabold text-white disabled:opacity-50">
         {saving && <Loader2 size={16} className="animate-spin" />} Publicar mi ficha
       </button>

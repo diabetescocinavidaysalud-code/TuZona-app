@@ -26,7 +26,7 @@ export default function WelcomeScreen({ onExplore, onCreateAccount }: { onExplor
     <main className="min-h-screen bg-slate-100 px-4 pb-8 pt-5">
       <div className="mx-auto max-w-lg">
         <header className="flex items-center justify-between">
-          <img src="/logo_tuzona.png" alt="TuZona" className="h-14 w-14 rounded-2xl bg-white object-cover shadow-card" />
+          <img src="/logo_tuzona.png" alt="TuZona" className="h-24 w-24 rounded-3xl bg-white object-cover shadow-float" />
           <span className="rounded-full bg-white px-3 py-2 text-[11px] font-extrabold text-slate-600 shadow-card">Tu Comunidad Local</span>
         </header>
 
