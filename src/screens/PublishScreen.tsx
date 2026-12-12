@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Camera, CheckCircle2, Clock, Info, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Camera, CheckCircle2, Clock, Images, Info, Loader2, X } from 'lucide-react';
 import {
   CATEGORIES,
   CONDITIONS,
@@ -10,7 +10,32 @@ import {
 } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 
-const MAX_PHOTOS = 4;
+const MAX_PHOTOS = 10;
+const MAX_DIMENSION = 1280;
+const JPEG_QUALITY = 0.72;
+
+async function compressImage(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error('No se pudo leer la foto'));
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Foto inválida'));
+    image.src = dataUrl;
+  });
+  const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+}
 
 const DELIVERY_OPTIONS: { id: DeliveryType; label: string; detail: string }[] = [
   { id: 'sin_delivery', label: 'Sin delivery (Retiro personal)', detail: 'El comprador retira directamente contigo.' },
@@ -34,8 +59,10 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
   const [challengeGoal, setChallengeGoal] = useState<3 | 5>(3);
   const [challengePrize, setChallengePrize] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [processing, setProcessing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   const isFood = condition === 'Comida del día';
@@ -44,16 +71,29 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
     setPayments((p) => (p.includes(m) ? p.filter((x) => x !== m) : [...p, m]));
   }
 
-  function addPhoto() {
-    const url = photoUrl.trim();
-    if (!url) return;
-    if (photos.length >= MAX_PHOTOS) {
+  async function handleFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
       setError(`Máximo ${MAX_PHOTOS} fotos por anuncio.`);
       return;
     }
-    setPhotos((p) => [...p, url]);
-    setPhotoUrl('');
+    const all = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (all.length === 0) return;
     setError(null);
+    setProcessing(true);
+    try {
+      const compressed: string[] = [];
+      for (const file of all.slice(0, room)) {
+        compressed.push(await compressImage(file));
+      }
+      setPhotos((p) => [...p, ...compressed]);
+      if (all.length > room) setError(`Solo se agregaron ${room} fotos: el máximo es ${MAX_PHOTOS} por anuncio.`);
+    } catch {
+      setError('No se pudo procesar una de las fotos. Intenta de nuevo.');
+    } finally {
+      setProcessing(false);
+    }
   }
 
   async function submit() {
@@ -109,23 +149,51 @@ export default function PublishScreen({ onDone }: { onDone: () => void }) {
       <section className="mt-4 rounded-2xl bg-white p-4 shadow-card">
         <p className="text-sm font-bold text-slate-800">Fotos ({photos.length}/{MAX_PHOTOS})</p>
         <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
-          <Info size={12} /> Máximo {MAX_PHOTOS} fotos y 1 video de 15 segundos
+          <Info size={12} /> Hasta {MAX_PHOTOS} fotos. Se comprimen solas para cargar rápido.
         </p>
-        <div className="mt-3 flex gap-2">
-          <input
-            value={photoUrl}
-            onChange={(e) => setPhotoUrl(e.target.value)}
-            placeholder="Pega el enlace de una foto…"
-            className="flex-1 rounded-xl bg-slate-100 px-3 py-2 text-sm outline-none"
-          />
+        <div className="mt-3 grid grid-cols-2 gap-2">
           <button
-            onClick={addPhoto}
-            className="rounded-xl bg-slate-900 px-3 text-white active:scale-95"
-            aria-label="Agregar foto"
+            onClick={() => cameraInputRef.current?.click()}
+            disabled={processing}
+            className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-bold text-white active:scale-[0.98] disabled:opacity-50"
           >
-            <Camera size={18} />
+            <Camera size={16} /> Tomar Foto con Cámara
+          </button>
+          <button
+            onClick={() => galleryInputRef.current?.click()}
+            disabled={processing}
+            className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-bold text-slate-700 active:scale-[0.98] disabled:opacity-50"
+          >
+            <Images size={16} /> Subir desde Galería
           </button>
         </div>
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            void handleFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            void handleFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        {processing && (
+          <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-brand-600">
+            <Loader2 size={13} className="animate-spin" /> Comprimiendo fotos…
+          </p>
+        )}
         {photos.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
             {photos.map((p, i) => (
